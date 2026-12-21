@@ -215,6 +215,9 @@ td .btn{flex:none;padding:9px 14px;font-size:14px;white-space:nowrap}
 .cmp-g + .cmp-row{border-top:0}
 .cmp-g button{border:0;background:none;color:var(--link);font-size:12.5px;font-weight:500;cursor:pointer;padding:0}
 .cmp > :last-child{border-radius:0 0 12px 12px}
+.cmp-foot{position:sticky;bottom:0;z-index:3;background:var(--surface);border-top:1px solid var(--line-strong)!important;box-shadow:0 -8px 18px rgba(0,0,0,.08);padding-bottom:env(safe-area-inset-bottom,0px)}
+.cmp-foot .cmp-label{display:none}
+.cmp-foot .cmp-cell{padding-block:10px}
 .cmp-m{font-size:19px;font-weight:700;color:var(--apple);letter-spacing:-.3px;white-space:nowrap}
 .cmp-m small{font-size:13px;font-weight:400;color:var(--muted);margin-left:4px;letter-spacing:0}
 .cv-y::before{content:"✓";color:var(--apple);font-weight:700;margin-right:8px}
@@ -231,6 +234,7 @@ td .btn{flex:none;padding:9px 14px;font-size:14px;white-space:nowrap}
   .cmp-cell.c0{border-left:1px solid var(--line)}
   .cmp-m{font-size:22px}
   .cmp-g button{display:none}
+  .cmp-foot .cmp-label{display:block;font-weight:600}
 }
 
 @media (min-width: 760px){
@@ -556,13 +560,13 @@ function renderResults(){
     row("", r => logo(r.ins) + '<div class="ins-name">' + esc(r.ins.name) + '</div><div class="ins-plan">' + esc(planOf(r.ins)) + '</div>' +
       ((r === rs[0] || r.ins.takaful) ? '<div class="tags">' + (r === rs[0] ? '<span class="tg best">Best price</span>' : "") + (r.ins.takaful ? '<span class="tg tak">Takaful</span>' : "") + '</div>' : "") +
       '<button type="button" class="btn" data-choose="' + r.ins.id + '">' + (S.chosen === r.ins.id ? "Chosen ✓" : "Choose") + '</button>', "cmp-head") +
-    group("Price").html +
-    row("Pay monthly", r => '<div class="cmp-m">' + rm(r.p.month) + '<small>x12</small></div><small>Total ' + rm(r.p.total) + '</small>' + (pickedA.length ? '<small>with ' + pickedA.map(x => esc(x.name)).join(" + ") + '</small>' : "")) +
+    group("Cover amount").html +
     row("Sum insured", r => '<span>' + rm(r.p.si, 0) + '</span><small>' + SI_BASIS + '</small>') +
     (pickedA.length ? group("Your add-ons").html + pickedA.map(x => row(esc(x.name), r => '<span class="cv-y">' + esc(x.note) + '</span><small>+ ' + rm(x.price(r.p.si)) + ' a year</small>')).join("") : "") +
     section("EV charging", null, idx.filter(k => k < EV_COVERS)) +
     section("Roadside help", "road", idx.filter(k => k === 4)) +
-    section("Others", "other", idx.filter(k => k > 4));
+    section("Others", "other", idx.filter(k => k > 4)) +
+    row("Pay monthly", r => '<div class="cmp-m">' + rm(r.p.month) + '<small>x12</small></div><small>Total ' + rm(r.p.total) + '</small>', "cmp-foot");
 }
 
 function field(name, label, o){
