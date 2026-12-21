@@ -545,6 +545,7 @@ function renderResults(){
     return c[0] === "n" ? '<span class="cv-n">–</span>' : '<span class="' + (c[0] === "y" ? "cv-y" : "cv-a") + '">' + esc(c[1]) + '</span>' + (c[2] ? '<small>' + esc(c[2]) + '</small>' : ""); });
   const section = (title, key, ks) => { if (!ks.length) return ""; const g = group(title, key); return g.html + (g.folded ? "" : ks.map(cov).join("")); };
   const idx = covIdx();
+  const pickedA = ADDONS.filter(x => S.addons[x.id]);
 
   const el = $("#cmp");
   el.style.setProperty("--n", cols.length);
@@ -553,8 +554,9 @@ function renderResults(){
       ((r === rs[0] || r.ins.takaful) ? '<div class="tags">' + (r === rs[0] ? '<span class="tg best">Best price</span>' : "") + (r.ins.takaful ? '<span class="tg tak">Takaful</span>' : "") + '</div>' : "") +
       '<button type="button" class="btn" data-choose="' + r.ins.id + '">' + (S.chosen === r.ins.id ? "Chosen ✓" : "Choose") + '</button>', "cmp-head") +
     group("Price").html +
-    row("Pay monthly", r => '<div class="cmp-m">' + rm(r.p.month) + '<small>x12</small></div><small>Total ' + rm(r.p.total) + '</small>') +
+    row("Pay monthly", r => '<div class="cmp-m">' + rm(r.p.month) + '<small>x12</small></div><small>Total ' + rm(r.p.total) + '</small>' + (pickedA.length ? '<small>with ' + pickedA.map(x => esc(x.name)).join(" + ") + '</small>' : "")) +
     row("Sum insured", r => '<span>' + rm(r.p.si, 0) + '</span><small>' + SI_BASIS + '</small>') +
+    (pickedA.length ? group("Your add-ons").html + pickedA.map(x => row(esc(x.name), r => '<span class="cv-y">' + esc(x.note) + '</span><small>+ ' + rm(x.price(r.p.si)) + ' a year</small>')).join("") : "") +
     section("EV charging", null, idx.filter(k => k < EV_COVERS)) +
     section("Roadside help", "road", idx.filter(k => k === 4)) +
     section("Others", "other", idx.filter(k => k > 4));
