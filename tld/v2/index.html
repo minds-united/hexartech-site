@@ -427,8 +427,13 @@ const BRANDS = [
 const NCDS = [0, 25, 30, 38.33, 45, 55];
 const ADDONS = [
   {id:"perils", name:"Special perils", note:"Flood, storm, landslide", price: si => cents(si * 0.005)},
-  {id:"ws",     name:"Windscreen",     note:"Up to RM 1,500",          price: () => 225}
+  {id:"ws",     name:"Windscreen",     note:"Up to RM 1,500",          price: () => 225},
+  // ice: only offered for petrol and hybrid cars in this mock. Sample prices.
+  {id:"drivers", ice:true, name:"All drivers",         note:"Anyone can drive",       price: () => 20},
+  {id:"llp",     ice:true, name:"Passenger liability", note:"If a passenger is hurt", price: si => cents(si * 0.001)},
+  {id:"riot",    ice:true, name:"Riot & strike",       note:"Civil unrest damage",    price: si => cents(si * 0.002)}
 ];
+const addonsFor = () => ADDONS.filter(a => !a.ice || !brand().ev);
 const EV_COVERS = 4; // the first 4 covers only make sense for electric cars
 const COVERS = ["EV home charger", "Liability at EV charging", "Portable charging cable", "Public EV charger", "24/7 roadside help", "Personal accident", "Key care"];
 const INSURERS = [
@@ -451,7 +456,7 @@ function priceOf(v, ins, ncd, addons){
   const si = v.si; // sum insured = new car price, same for every insurer
   const basic = cents(si * ins.rate);
   const ncdAmt = cents(basic * ncd / 100);
-  const add = cents(ADDONS.reduce((s, a) => s + (addons[a.id] ? a.price(si) : 0), 0));
+  const add = cents(addonsFor().reduce((s, a) => s + (addons[a.id] ? a.price(si) : 0), 0));
   const gross = cents(basic - ncdAmt + add);
   const tax = cents(gross * TAX);
   const total = cents(gross + tax + STAMP);
@@ -496,7 +501,7 @@ function renderChoices(){
   $("#models").innerHTML = seg(models.map(m => ({v:m, label:esc(m)})), S.model, "model");
   $("#variants").innerHTML = vs.map(x => '<option value="' + x.id + '"' + (x.id === S.variant ? " selected" : "") + '>' + esc([x.name, x.drive].filter(Boolean).join(" ")) + '</option>').join("");
   $("#ncds").innerHTML = seg(NCDS.map(n => ({v:n, label:n + "%"})), S.ncd, "ncd");
-  $("#addons").innerHTML = seg(ADDONS.map(a => ({v:a.id, label:(S.addons[a.id] ? "✓ " : "+ ") + esc(a.name) + '<small>' + esc(a.note) + '</small>'})), null, "addon", true);
+  $("#addons").innerHTML = seg(addonsFor().map(a => ({v:a.id, label:(S.addons[a.id] ? "✓ " : "+ ") + esc(a.name) + '<small>' + esc(a.note) + '</small>'})), null, "addon", true);
 }
 
 function rows(){
@@ -506,7 +511,7 @@ function rows(){
 
 function renderResults(){
   const v = variant(), rs = rows();
-  const picked = ADDONS.filter(a => S.addons[a.id]).map(a => a.name);
+  const picked = addonsFor().filter(a => S.addons[a.id]).map(a => a.name);
   $("#res-title").textContent = carName(v);
   $("#res-sub").textContent = "Sum insured " + rm(v.si, 0) + " (new car price) · NCD " + S.ncd + "% · " + (picked.length ? "with " + picked.join(" + ") : "no add-ons");
 
@@ -535,7 +540,7 @@ function renderResults(){
     return c[0] === "n" ? '<span class="cv-n">–</span>' : '<span class="' + (c[0] === "y" ? "cv-y" : "cv-a") + '">' + esc(c[1]) + '</span>' + (c[2] ? '<small>' + esc(c[2]) + '</small>' : ""); });
   const section = (title, key, ks) => { if (!ks.length) return ""; const g = group(title, key); return g.html + (g.folded ? "" : ks.map(cov).join("")); };
   const idx = covIdx();
-  const pickedA = ADDONS.filter(x => S.addons[x.id]);
+  const pickedA = addonsFor().filter(x => S.addons[x.id]);
 
   const el = $("#cmp");
   el.style.setProperty("--n", wide ? cols.length : 2);
@@ -565,7 +570,7 @@ function renderCheckout(){
   const el = $("#checkout");
   if (!S.chosen) { el.hidden = true; return; }
   const ins = INSURERS.find(i => i.id === S.chosen), v = variant(), p = priceOf(v, ins, S.ncd, S.addons);
-  const picked = ADDONS.filter(a => S.addons[a.id]);
+  const picked = addonsFor().filter(a => S.addons[a.id]);
   el.hidden = false;
   const later = BNPL.some(b => b.id === S.pay);
   const payAmt = id => BNPL.some(b => b.id === id) ? rm(p.month) + "/mo + fee" : rm(p.total);
