@@ -48,7 +48,9 @@ h1,h2,h3,p{margin:0}
 .bar .wrap{display:flex;align-items:center;gap:28px;padding-block:16px}
 .logo{font-weight:500;font-size:14px;letter-spacing:5px;white-space:nowrap}
 .nav{display:none;gap:24px;font-size:13px;font-weight:500;color:var(--subtle)}
-.nav b{color:var(--ink);font-weight:600;border-bottom:2px solid var(--ink);padding-bottom:2px}
+.nav button{border:0;border-bottom:2px solid transparent;background:none;padding:0 0 2px;font:inherit;color:inherit;cursor:pointer}
+.nav button:hover{color:var(--ink)}
+.nav button[aria-pressed="true"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
 .help{margin-left:auto;font-size:13px;font-weight:500}
 
 main{display:flex;flex-direction:column;gap:14px;padding-block:20px 40px}
@@ -197,19 +199,20 @@ td .btn{flex:none;padding:9px 14px;font-size:14px;white-space:nowrap}
 <header class="bar">
   <div class="wrap">
     <span class="logo">[ SITE NAME ]</span>
-    <nav class="nav" aria-label="Car brands"><b>Tesla</b><span>BYD · Soon</span><span>Xpeng · Soon</span></nav>
+    <nav class="nav" aria-label="Car brands" id="brandnav"><b>Tesla</b><span>BYD · Soon</span><span>Xpeng · Soon</span></nav>
     <span class="help">Help</span>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero">
-    <h1>Tesla insurance, compared.</h1>
+    <h1 id="hero-title">Tesla insurance, compared.</h1>
     <p>Pay monthly with <b>Atome</b>, <b>SPayLater</b> or <b>GrabPay Later</b>.</p>
     <span class="sampletag">Sample data</span>
   </section>
 
   <section class="choices" aria-label="Your car and cover">
+    <div class="crow"><span class="clabel" id="l-brand">Brand</span><div class="segs" id="brands" role="group" aria-labelledby="l-brand"></div></div>
     <div class="crow"><span class="clabel" id="l-model">Model</span><div class="segs" id="models" role="group" aria-labelledby="l-model"></div></div>
     <div class="crow"><label class="clabel" for="variants">Variant</label><div class="select-wrap"><select class="select" id="variants"></select></div></div>
     <div class="crow"><span class="clabel" id="l-ncd">NCD</span><div class="segs" id="ncds" role="group" aria-labelledby="l-ncd"></div></div>
@@ -232,7 +235,7 @@ td .btn{flex:none;padding:9px 14px;font-size:14px;white-space:nowrap}
 
   <section class="checkout" id="checkout" hidden aria-labelledby="co-title"></section>
 
-  <p class="foot">Mock for discussion. All prices are sample numbers, not real quotes. Coverage amounts are copied from our Figma draft and still need checking against each insurer's wording. Prices include service tax and stamp duty. "Per month" is the yearly price ÷ 12, paying in full; pay-later fees are added only at checkout, once a pay-later option is picked.</p>
+  <p class="foot">Mock for discussion. All prices are sample numbers, not real quotes. Sum insured is the new car price, the same for every insurer. Car prices are the new car prices listed on CarBase.my (Nov 2026). Coverage amounts are copied from our Figma draft and still need checking against each insurer's wording. Prices include service tax and stamp duty. "Per month" is the yearly price ÷ 12, paying in full; pay-later fees are added only at checkout, once a pay-later option is picked.</p>
 </main>
 
 <script>
@@ -296,31 +299,99 @@ const cents = n => Math.round(n * 100) / 100;
 const rm = (n, dp) => "RM " + n.toLocaleString("en-MY", {minimumFractionDigits: dp ?? 2, maximumFractionDigits: dp ?? 2});
 
 // SAMPLE DATA ONLY. Not real premiums.
-const VARIANTS = [
-  {id:"m3-std",  model:"Model 3",   name:"Standard",           drive:"RWD",           si:165000},
-  {id:"m3-prwd", model:"Model 3",   name:"Premium",            drive:"RWD",           si:182000},
-  {id:"m3-plr",  model:"Model 3",   name:"Premium Long Range", drive:"RWD",           si:196000},
-  {id:"m3-perf", model:"Model 3",   name:"Performance",        drive:"AWD",           si:236000},
-  {id:"my-prwd", model:"Model Y",   name:"Premium",            drive:"RWD",           si:199000},
-  {id:"my-plr",  model:"Model Y",   name:"Premium Long Range", drive:"RWD",           si:215000},
-  {id:"my-awd",  model:"Model Y",   name:"Premium Long Range", drive:"AWD",           si:233000},
-  {id:"myl-awd", model:"Model Y L", name:"Premium",            drive:"AWD · 6 seats", si:252000}
+// si = the new car price. It is the sum insured for every insurer.
+// Car prices: "Original Price" (Peninsular) from the CarBase.my Car Market Value Guide, valuation date 2026-11-18.
+const TESLA = [
+  {id:"m3-std",  model:"Model 3",   name:"Standard",           drive:"RWD",           si:150477},
+  {id:"m3-prwd", model:"Model 3",   name:"Premium",            drive:"RWD",           si:172477},
+  {id:"m3-plr",  model:"Model 3",   name:"Premium Long Range", drive:"RWD",           si:188562},
+  {id:"m3-perf", model:"Model 3",   name:"Performance",        drive:"AWD",           si:235137},
+  {id:"my-prwd", model:"Model Y",   name:"Premium",            drive:"RWD",           si:199622},
+  {id:"my-plr",  model:"Model Y",   name:"Premium Long Range", drive:"RWD",           si:220622},
+  {id:"my-awd",  model:"Model Y",   name:"Premium Long Range", drive:"AWD",           si:244562},
+  {id:"myl-awd", model:"Model Y L", name:"Premium",            drive:"AWD · 6 seats", si:265262}
 ];
-const MODELS = [...new Set(VARIANTS.map(v => v.model))];
+// Other car brands: data only, same shape. Same price source as above.
+const car = (id, brand, model, name, si, drive) => ({id, brand, model, name, drive: drive || "", si});
+const OTHERS = [
+  car("byd-dol-d", "byd", "Dolphin", "Dynamic", 100700, "Standard Range"),
+  car("byd-dol-p", "byd", "Dolphin", "Premium", 125760, "Extended Range"),
+  car("byd-at3-u", "byd", "Atto 3", "Ultra", 126660),
+  car("byd-at3-p", "byd", "Atto 3", "Premium", 139835),
+  car("byd-at3-x", "byd", "Atto 3", "Performance", 151165),
+  car("byd-seal-p", "byd", "Seal", "Premium", 172835, "Extended Range"),
+  car("byd-seal-x", "byd", "Seal", "Performance", 193465, "AWD"),
+  car("byd-sl7-d", "byd", "Sealion 7", "Dynamic", 164700),
+  car("byd-sl7-p", "byd", "Sealion 7", "Premium", 189835),
+  car("byd-sl7-x", "byd", "Sealion 7", "Performance", 205465),
+  car("pe-axia-g", "perodua", "Axia", "1.0 G", 33900),
+  car("pe-axia-x", "perodua", "Axia", "1.0 X", 38500),
+  car("pe-axia-se", "perodua", "Axia", "1.0 SE", 43000),
+  car("pe-axia-av", "perodua", "Axia", "1.0 AV", 49000),
+  car("pe-bezza-g", "perodua", "Bezza", "1.0 G", 36580),
+  car("pe-bezza-x", "perodua", "Bezza", "1.3 X", 43980),
+  car("pe-bezza-av", "perodua", "Bezza", "1.3 AV", 49980),
+  car("pe-myvi-g", "perodua", "Myvi", "1.3 G", 48500),
+  car("pe-myvi-x", "perodua", "Myvi", "1.5 X", 50900),
+  car("pe-myvi-h", "perodua", "Myvi", "1.5 H", 54900),
+  car("pe-myvi-av", "perodua", "Myvi", "1.5 AV", 59900),
+  car("pe-ativa-x", "perodua", "Ativa", "1.0T X", 62500),
+  car("pe-ativa-h", "perodua", "Ativa", "1.0T H", 67300),
+  car("pe-ativa-av", "perodua", "Ativa", "1.0T AV", 72600),
+  car("pe-alza-x", "perodua", "Alza", "1.5 X", 62500),
+  car("pe-alza-h", "perodua", "Alza", "1.5 H", 68000),
+  car("pe-alza-av", "perodua", "Alza", "1.5 AV", 75500),
+  car("ho-city-s", "honda", "City", "1.5 S", 84900),
+  car("ho-city-e", "honda", "City", "1.5 E", 89900),
+  car("ho-city-v", "honda", "City", "1.5 V", 94900),
+  car("ho-city-rs", "honda", "City", "1.5 RS", 99900),
+  car("ho-city-hev", "honda", "City", "e:HEV RS", 111900),
+  car("ho-civic-e", "honda", "Civic", "1.5 E", 133900),
+  car("ho-civic-v", "honda", "Civic", "1.5 V", 144900),
+  car("ho-civic-rs", "honda", "Civic", "1.5 RS", 149900),
+  car("ho-civic-hev", "honda", "Civic", "e:HEV RS", 167900),
+  car("ho-hrv-s", "honda", "HR-V", "1.5 S", 115900),
+  car("ho-hrv-e", "honda", "HR-V", "1.5 E", 130900),
+  car("ho-hrv-v", "honda", "HR-V", "1.5 V", 137900),
+  car("ho-hrv-hev", "honda", "HR-V", "e:HEV RS", 143900),
+  car("ho-crv-s", "honda", "CR-V", "1.5 S", 159900),
+  car("ho-crv-e", "honda", "CR-V", "1.5 E", 169900),
+  car("ho-crv-v", "honda", "CR-V", "1.5 V", 181900),
+  car("ho-crv-hev", "honda", "CR-V", "e:HEV RS", 195900),
+  car("to-vios-e", "toyota", "Vios", "1.5 E", 90600),
+  car("to-vios-g", "toyota", "Vios", "1.5 G", 96600),
+  car("to-vios-hev", "toyota", "Vios", "1.5 HEV", 103900),
+  car("to-yaris-e", "toyota", "Yaris", "1.5 E", 88000),
+  car("to-yaris-g", "toyota", "Yaris", "1.5 G", 91600),
+  car("to-cross-v", "toyota", "Corolla Cross", "1.8 V", 133800),
+  car("to-cross-h", "toyota", "Corolla Cross", "1.8 Hybrid", 140800),
+  car("to-cross-gr", "toyota", "Corolla Cross", "1.8 Hybrid GR Sport", 148800),
+  car("to-veloz", "toyota", "Veloz", "1.5", 95000)
+];
+const VARIANTS = TESLA.map(v => Object.assign({brand:"tesla"}, v)).concat(OTHERS);
+// ev: show the EV-only covers. namedPlans: we have the insurers' plan names for this brand.
+const BRANDS = [
+  {id:"tesla", name:"Tesla", ev:true, namedPlans:true},
+  {id:"byd", name:"BYD", ev:true},
+  {id:"perodua", name:"Perodua"},
+  {id:"honda", name:"Honda"},
+  {id:"toyota", name:"Toyota"}
+];
 const NCDS = [0, 25, 30, 38.33, 45, 55];
 const ADDONS = [
   {id:"perils", name:"Special perils", note:"Flood, storm, landslide", price: si => cents(si * 0.005)},
   {id:"ws",     name:"Windscreen",     note:"Up to RM 1,500",          price: () => 225}
 ];
+const EV_COVERS = 4; // the first 4 covers only make sense for electric cars
 const COVERS = ["EV home charger", "Liability at EV charging", "Portable charging cable", "Public EV charger", "24/7 roadside help", "Personal accident", "Key care"];
 const INSURERS = [
-  {id:"tm", name:"Takaful Malaysia", plan:"Takaful myMotor", logo:"tm", rate:0.0262, siAdj:0.995, basis:"Market value", takaful:true,
+  {id:"tm", name:"Takaful Malaysia", plan:"Takaful myMotor", logo:"tm", rate:0.0262, takaful:true,
    cov:[["n"], ["n"], ["n"], ["n"], ["y", "Towing", "by plan"], ["y", "Included", "by plan"], ["n"]]},
-  {id:"zg", name:"Zurich General", plan:"Z-TeslaCare", logo:"zurich", rate:0.0275, siAdj:1, basis:"Agreed value", takaful:false,
+  {id:"zg", name:"Zurich General", plan:"Z-TeslaCare", logo:"zurich", rate:0.0275, takaful:false,
    cov:[["y", "RM 15,000"], ["y", "RM 50,000"], ["y", "RM 2,000"], ["y", "RM 20,000"], ["y", "Unlimited"], ["y", "RM 20,000"], ["y", "RM 2,000"]]},
-  {id:"zt", name:"Zurich Takaful", plan:"EV Protect", logo:"zurich", rate:0.0284, siAdj:1, basis:"Agreed value", takaful:true,
+  {id:"zt", name:"Zurich Takaful", plan:"EV Protect", logo:"zurich", rate:0.0284, takaful:true,
    cov:[["y", "RM 15,000"], ["y", "RM 50,000"], ["y", "RM 2,000"], ["y", "RM 20,000"], ["y", "Unlimited"], ["n"], ["n"]]},
-  {id:"az", name:"Allianz", plan:"EV Shield", logo:"az", rate:0.0301, siAdj:0.985, basis:"Agreed value", takaful:false,
+  {id:"az", name:"Allianz", plan:"EV Shield", logo:"az", rate:0.0301, takaful:false,
    cov:[["y", "RM 15,000"], ["y", "RM 50,000", "home charger only"], ["y", "RM 2,000"], ["y", "RM 5,000"], ["y", "Included"], ["a", "Add-on"], ["a", "Add-on"]]}
 ];
 const TAX = 0.08, STAMP = 10; // sample values
@@ -330,7 +401,7 @@ const logo = ins => '<span class="logo-slot">' + LOGOS[ins.logo] + '</span>';
 
 // One "backend" price. On the real site the whole table comes from GET /v1/public/b/tesla/prices.
 function priceOf(v, ins, ncd, addons){
-  const si = Math.round(v.si * ins.siAdj / 100) * 100;
+  const si = v.si; // sum insured = new car price, same for every insurer
   const basic = cents(si * ins.rate);
   const ncdAmt = cents(basic * ncd / 100);
   const add = cents(ADDONS.reduce((s, a) => s + (addons[a.id] ? a.price(si) : 0), 0));
@@ -340,9 +411,14 @@ function priceOf(v, ins, ncd, addons){
   return {si, basic, ncdAmt, add, tax, stamp: STAMP, total, month: cents(total / 12)};
 }
 
-const S = {model:"Model 3", variant:"m3-plr", ncd:38.33, addons:{perils:false, ws:false}, open:null, chosen:null, done:false,
+const S = {brand:"tesla", model:"Model 3", variant:"m3-plr", ncd:38.33, addons:{perils:false, ws:false}, open:null, chosen:null, done:false,
   form:{name:"", ic:"", mobile:"", email:"", postcode:"", plate:""}, errors:{}, pay:"atome", agree:false, coErr:""};
 const variant = () => VARIANTS.find(x => x.id === S.variant);
+const brand = () => BRANDS.find(b => b.id === S.brand);
+const SI_BASIS = "New car price";
+const carName = v => [brand().name, v.model, v.name, v.drive.split(" · ")[0]].filter(Boolean).join(" ");
+const planOf = ins => brand().namedPlans ? ins.plan : (ins.takaful ? "Comprehensive takaful" : "Comprehensive");
+const covIdx = () => COVERS.map((c, k) => k).filter(k => brand().ev || k >= EV_COVERS);
 
 function seg(items, cur, key, multi){
   return items.map(it => {
@@ -362,10 +438,16 @@ function breakdown(p, ins){
 }
 
 function renderChoices(){
-  const vs = VARIANTS.filter(v => v.model === S.model);
+  const models = [...new Set(VARIANTS.filter(v => v.brand === S.brand).map(v => v.model))];
+  if (!models.includes(S.model)) S.model = models[0];
+  const vs = VARIANTS.filter(v => v.brand === S.brand && v.model === S.model);
   if (!vs.some(v => v.id === S.variant)) S.variant = vs[0].id;
-  $("#models").innerHTML = seg(MODELS.map(m => ({v:m, label:esc(m)})), S.model, "model");
-  $("#variants").innerHTML = vs.map(x => '<option value="' + x.id + '"' + (x.id === S.variant ? " selected" : "") + '>' + esc(x.name + " " + x.drive) + '</option>').join("");
+  const brandBtns = cls => BRANDS.map(b => '<button type="button" class="' + cls + '" data-k="brand" data-v="' + b.id + '" aria-pressed="' + (b.id === S.brand) + '">' + esc(b.name) + '</button>').join("");
+  $("#brandnav").innerHTML = brandBtns("nav-btn") + '<span>Xpeng · Soon</span>';
+  $("#brands").innerHTML = brandBtns("seg-btn");
+  $("#hero-title").textContent = brand().name + " insurance, compared.";
+  $("#models").innerHTML = seg(models.map(m => ({v:m, label:esc(m)})), S.model, "model");
+  $("#variants").innerHTML = vs.map(x => '<option value="' + x.id + '"' + (x.id === S.variant ? " selected" : "") + '>' + esc([x.name, x.drive].filter(Boolean).join(" ")) + '</option>').join("");
   $("#ncds").innerHTML = seg(NCDS.map(n => ({v:n, label:n + "%"})), S.ncd, "ncd");
   $("#addons").innerHTML = seg(ADDONS.map(a => ({v:a.id, label:(S.addons[a.id] ? "✓ " : "+ ") + esc(a.name) + '<small>' + esc(a.note) + '</small>'})), null, "addon", true);
 }
@@ -378,32 +460,32 @@ function rows(){
 function renderResults(){
   const v = variant(), rs = rows();
   const picked = ADDONS.filter(a => S.addons[a.id]).map(a => a.name);
-  $("#res-title").textContent = v.model + " " + v.name + " " + v.drive.split(" · ")[0];
-  $("#res-sub").textContent = "NCD " + S.ncd + "% · " + (picked.length ? "with " + picked.join(" + ") : "no add-ons");
+  $("#res-title").textContent = carName(v);
+  $("#res-sub").textContent = "Sum insured " + rm(v.si, 0) + " (new car price) · NCD " + S.ncd + "% · " + (picked.length ? "with " + picked.join(" + ") : "no add-ons");
 
   // phone: ranked cards, logo above the name
   $("#cards").innerHTML = rs.map((r, i) => {
     const p = r.p, ins = r.ins, open = S.open === ins.id;
     return '<article class="qcard' + (S.chosen === ins.id ? " chosen" : "") + '">' +
-      '<div class="qtop"><div>' + logo(ins) + '<div class="ins-name">' + esc(ins.name) + '</div><div class="ins-plan">' + esc(ins.plan) + '</div>' + (i === 0 ? '<span class="tag">LOWEST PRICE</span>' : "") + '</div>' +
+      '<div class="qtop"><div>' + logo(ins) + '<div class="ins-name">' + esc(ins.name) + '</div><div class="ins-plan">' + esc(planOf(ins)) + '</div>' + (i === 0 ? '<span class="tag">LOWEST PRICE</span>' : "") + '</div>' +
         '<div class="pr"><div class="m">' + rm(p.month) + '<small>/mo</small></div><div class="y">' + rm(p.total) + ' / year</div></div></div>' +
       '<div class="qbtns"><button type="button" class="btn-link" data-open="' + ins.id + '" aria-expanded="' + open + '">' + (open ? "Hide cover" : "See cover") + '</button>' +
         '<button type="button" class="btn" data-choose="' + ins.id + '">' + (S.chosen === ins.id ? "Chosen ✓" : "Choose") + '</button></div>' +
       (open ? '<div class="cover"><p class="mini-h">What\'s covered</p><ul class="cov-list">' +
-        '<li>Sum insured</li><li class="v">' + rm(p.si, 0) + ' <span class="y-no">' + ins.basis + '</span></li>' +
-        COVERS.map((c, k) => '<li>' + esc(c) + '</li><li class="v">' + covText(ins.cov[k]) + '</li>').join("") + '</ul>' +
+        '<li>Sum insured</li><li class="v">' + rm(p.si, 0) + ' <span class="y-no">' + SI_BASIS + '</span></li>' +
+        covIdx().map(k => '<li>' + esc(COVERS[k]) + '</li><li class="v">' + covText(ins.cov[k]) + '</li>').join("") + '</ul>' +
         '<p class="mini-h">Price breakdown</p>' + breakdown(p, ins) + '</div>' : "") +
       '</article>';
   }).join("");
 
   // wide screens: one table with the cover columns
-  $("#thead").innerHTML = '<tr><th>Insurer</th><th class="num">Price</th>' + COVERS.map(c => '<th>' + esc(c) + '</th>').join("") + '<th></th></tr>';
+  $("#thead").innerHTML = '<tr><th>Insurer</th><th class="num">Price</th>' + covIdx().map(k => '<th>' + esc(COVERS[k]) + '</th>').join("") + '<th></th></tr>';
   $("#tbody").innerHTML = rs.map((r, i) => {
     const p = r.p, ins = r.ins;
     return '<tr' + (S.chosen === ins.id ? ' class="chosen"' : "") + '>' +
-      '<td class="ins-cell"><div class="row">' + logo(ins) + '<div><div class="ins-name">' + esc(ins.name) + '</div><div class="ins-plan">' + esc(ins.plan) + '</div><div class="si">Sum insured ' + rm(p.si, 0) + ' · ' + ins.basis + '</div></div></div></td>' +
+      '<td class="ins-cell"><div class="row">' + logo(ins) + '<div><div class="ins-name">' + esc(ins.name) + '</div><div class="ins-plan">' + esc(planOf(ins)) + '</div><div class="si">Sum insured ' + rm(p.si, 0) + ' · ' + SI_BASIS + '</div></div></div></td>' +
       '<td class="num pr">' + (i === 0 ? '<span class="tag">LOWEST PRICE</span>' : "") + '<div class="m">' + rm(p.month) + '<small>/mo</small></div><div class="y">' + rm(p.total) + ' / year</div></td>' +
-      ins.cov.map(c => '<td class="cv">' + (c[0] === "n" ? '<span class="y-no">–</span>' : '<b class="' + (c[0] === "y" ? "y-ok" : "y-add") + '">' + (c[0] === "y" ? "✓ " : "+ ") + esc(c[1]) + '</b>' + (c[2] ? '<small>' + esc(c[2]) + '</small>' : "")) + '</td>').join("") +
+      covIdx().map(k => ins.cov[k]).map(c => '<td class="cv">' + (c[0] === "n" ? '<span class="y-no">–</span>' : '<b class="' + (c[0] === "y" ? "y-ok" : "y-add") + '">' + (c[0] === "y" ? "✓ " : "+ ") + esc(c[1]) + '</b>' + (c[2] ? '<small>' + esc(c[2]) + '</small>' : "")) + '</td>').join("") +
       '<td><button type="button" class="btn" data-choose="' + ins.id + '">' + (S.chosen === ins.id ? "Chosen ✓" : "Choose") + '</button></td></tr>';
   }).join("");
 }
@@ -425,9 +507,9 @@ function renderCheckout(){
   const payAmt = id => BNPL.some(b => b.id === id) ? rm(p.month) + "/mo + fee" : rm(p.total);
   el.innerHTML = '<h2 id="co-title">Complete your plan</h2>' +
     '<div class="sec first"><h3>Your plan</h3><dl class="plan">' +
-      '<dt>Insurer</dt><dd>' + esc(ins.name) + ' · ' + esc(ins.plan) + '</dd>' +
-      '<dt>Car</dt><dd>' + esc(v.model + " " + v.name + " " + v.drive.split(" · ")[0]) + '</dd>' +
-      '<dt>Sum insured</dt><dd>' + rm(p.si, 0) + ' · ' + ins.basis + '</dd>' +
+      '<dt>Insurer</dt><dd>' + esc(ins.name) + ' · ' + esc(planOf(ins)) + '</dd>' +
+      '<dt>Car</dt><dd>' + esc(carName(v)) + '</dd>' +
+      '<dt>Sum insured</dt><dd>' + rm(p.si, 0) + ' · ' + SI_BASIS + '</dd>' +
       '<dt>NCD</dt><dd>' + S.ncd + '%</dd>' +
       '<dt>Add-ons</dt><dd>' + (picked.length ? picked.map(a => esc(a.name)).join(", ") : "None") + '</dd>' +
     '</dl></div>' +
@@ -465,7 +547,7 @@ function validate(){
 }
 
 document.addEventListener("click", e => {
-  const b = e.target.closest(".seg-btn");
+  const b = e.target.closest(".seg-btn,.nav-btn");
   if (b) {
     const k = b.dataset.k, val = b.dataset.v;
     if (k === "addon") S.addons[val] = !S.addons[val];
@@ -487,7 +569,7 @@ document.addEventListener("click", e => {
     if (ok && S.agree) {
       const ins = INSURERS.find(i => i.id === S.chosen), pr = priceOf(variant(), ins, S.ncd, S.addons);
       const pay = BNPL.concat(FULL).find(b => b.id === S.pay) || {};
-      try { sessionStorage.setItem("tld-paid", JSON.stringify({insurer: ins.name, plan: ins.plan, car: variant().model + " " + variant().name + " " + variant().drive,
+      try { sessionStorage.setItem("tld-paid", JSON.stringify({insurer: ins.name, brand: brand().name, plan: planOf(ins), car: carName(variant()),
         pay: pay.name || "", later: BNPL.some(b => b.id === S.pay), month: rm(pr.month), total: rm(pr.total), email: S.form.email})); } catch (err) {}
       location.href = "thank-you/";
       return;

@@ -189,7 +189,7 @@ td .btn{flex:none}
 <header class="bar">
   <div class="wrap">
     <span class="logo">[ SITE NAME ]</span>
-    <nav class="nav" aria-label="Car brands"><b>Tesla</b><span>BYD · Soon</span><span>Xpeng · Soon</span></nav>
+    <nav class="nav" aria-label="Car brands" id="brandnav"><span>Tesla</span><span>BYD</span><span>Perodua</span><span>Honda</span><span>Toyota</span><span>Xpeng · Soon</span></nav>
     <span class="help">Help</span>
   </div>
 </header>
@@ -218,6 +218,10 @@ var d = null;
 try { d = JSON.parse(sessionStorage.getItem("tld-paid") || "null"); } catch (e) {}
 if (!d) return;
 var set = function(id, t){ var el = document.getElementById(id); if (el) el.textContent = t; };
+// Bold the car brand that was just bought.
+Array.prototype.forEach.call(document.querySelectorAll("#brandnav span"), function(s){
+  if (s.textContent === (d.brand || "Tesla")) { var b = document.createElement("b"); b.textContent = s.textContent; s.parentNode.replaceChild(b, s); }
+});
 if (d.email) set("ty-email", d.email);
 set("ty-paid", (d.later ? "Paid " + d.month + " today with " + d.pay + "." : "Paid " + d.total + " with " + d.pay + ".") + " Mock only, no payment was made.");
 var plan = document.getElementById("ty-plan");
