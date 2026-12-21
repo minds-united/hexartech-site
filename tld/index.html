@@ -415,17 +415,6 @@ function renderCheckout(){
   const ins = INSURERS.find(i => i.id === S.chosen), v = variant(), p = priceOf(v, ins, S.ncd, S.addons);
   const picked = ADDONS.filter(a => S.addons[a.id]);
   el.hidden = false;
-  if (S.done) {
-    const payName = (BNPL.concat(FULL).find(b => b.id === S.pay) || {}).name || "";
-    el.innerHTML = '<div class="done"><span class="okc" aria-hidden="true">✓</span><h2 id="co-title">Thank you! We\'re issuing your policy now.</h2>' +
-      '<p class="hint" style="color:var(--muted)">Paid with ' + esc(payName) + '. Mock only, no payment was made.</p>' +
-      '<div class="next"><p class="mini-h" style="margin-top:0">What happens next</p>' +
-        '<div class="step"><span class="num">1</span><span>We email your <b>open cover note</b> to ' + esc(S.form.email || "your email") + '.</span></div>' +
-        '<div class="step"><span class="num off">2</span><span>Register your car with JPJ. You get the grant.</span></div>' +
-        '<div class="step"><span class="num off">3</span><span>Email or WhatsApp us the grant. We send your <b>final cover note</b>.</span></div></div>' +
-      '<button type="button" class="btn-link" data-restart="1">Start again</button></div>';
-    return;
-  }
   const payAmt = id => BNPL.some(b => b.id === id) ? rm(p.month) + "/mo + fee" : rm(p.total);
   el.innerHTML = '<h2 id="co-title">Complete your plan</h2>' +
     '<div class="sec first"><h3>Your plan</h3><dl class="plan">' +
@@ -488,16 +477,18 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-pay]")) {
     const ok = validate();
     S.coErr = !ok ? "Fill in the highlighted details to continue." : (!S.agree ? "Tick the box to continue." : "");
-    if (ok && S.agree) S.done = true;
+    if (ok && S.agree) {
+      const ins = INSURERS.find(i => i.id === S.chosen), pr = priceOf(variant(), ins, S.ncd, S.addons);
+      const pay = BNPL.concat(FULL).find(b => b.id === S.pay) || {};
+      try { sessionStorage.setItem("tld-paid", JSON.stringify({insurer: ins.name, plan: ins.plan, car: variant().model + " " + variant().name + " " + variant().drive,
+        pay: pay.name || "", later: BNPL.some(b => b.id === S.pay), month: rm(pr.month), total: rm(pr.total), email: S.form.email})); } catch (err) {}
+      location.href = "thank-you/";
+      return;
+    }
     renderCheckout();
-    if (S.done) $("#checkout").scrollIntoView({block: "start"});
     return;
   }
   if (e.target.closest("[data-east]")) { const m = $("#east-msg"); m.hidden = !m.hidden; return; }
-  if (e.target.closest("[data-restart]")) {
-    Object.assign(S, {chosen:null, done:false, agree:false, coErr:"", errors:{}, form:{name:"", ic:"", mobile:"", email:"", postcode:"", plate:""}});
-    render(); window.scrollTo({top: 0}); return;
-  }
 });
 document.addEventListener("input", e => {
   const f = e.target.dataset && e.target.dataset.f;
