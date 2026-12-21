@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<script>try{var t=localStorage.getItem("tld-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <title>Tesla Price Table Mock · v2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,6 +53,9 @@ h1,h2,h3,p{margin:0}
 .nav button:hover{color:var(--ink)}
 .nav button[aria-pressed="true"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
 .help{margin-left:auto;font-size:13px;font-weight:500}
+.theme{margin-left:auto;border:1px solid var(--line-strong);background:none;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap}
+.theme:hover{border-color:var(--ink-soft)}
+.theme + .help{margin-left:0}
 
 main{display:flex;flex-direction:column;gap:14px;padding-block:20px 40px}
 .hero{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;padding-block:6px 4px}
@@ -249,6 +253,7 @@ td .btn{flex:none;padding:9px 14px;font-size:14px;white-space:nowrap}
   <div class="wrap">
     <span class="logo">[ SITE NAME ]</span>
     <nav class="nav" aria-label="Car brands" id="brandnav"><b>Tesla</b><span>BYD · Soon</span><span>Xpeng · Soon</span></nav>
+    <button type="button" class="theme" id="theme"></button>
     <span class="help">Help</span>
   </div>
 </header>
@@ -660,6 +665,12 @@ document.addEventListener("change", e => {
   if (e.target.id === "agree") { S.agree = e.target.checked; }
   if (e.target.id === "variants") { S.variant = e.target.value; S.open = null; render(); }
 });
+const DARK = matchMedia("(prefers-color-scheme: dark)");
+const themeNow = () => document.documentElement.getAttribute("data-theme") || (DARK.matches ? "dark" : "light");
+const paintTheme = () => { const dark = themeNow() === "dark"; const b = $("#theme"); b.textContent = dark ? "☀ Light" : "☾ Dark"; b.setAttribute("aria-label", "Switch to " + (dark ? "light" : "dark") + " theme"); };
+$("#theme").addEventListener("click", () => { const next = themeNow() === "dark" ? "light" : "dark"; document.documentElement.setAttribute("data-theme", next); try { localStorage.setItem("tld-theme", next); } catch (err) {} paintTheme(); });
+if (DARK.addEventListener) DARK.addEventListener("change", paintTheme);
+paintTheme();
 const setBar = () => document.documentElement.style.setProperty("--bar-h", document.querySelector(".bar").offsetHeight + "px");
 WIDE.addEventListener("change", renderResults);
 addEventListener("resize", setBar);
