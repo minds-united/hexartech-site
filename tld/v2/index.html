@@ -185,6 +185,8 @@ td .btn{flex:none;padding:9px 14px;font-size:14px;white-space:nowrap}
 .tile .tp small{font-size:12px;font-weight:400;color:var(--muted);margin-left:3px}
 .tile[aria-pressed="true"]{border-color:var(--apple);box-shadow:inset 0 0 0 1px var(--apple);background:rgba(0,113,227,.07)}
 .tile[aria-pressed="true"] .t1 b{color:var(--apple)}
+.tile[aria-disabled="true"]{opacity:.4;cursor:not-allowed}
+.cmp-empty{padding:28px 16px;text-align:center;font-size:14px;color:var(--muted);margin:0}
 .cmp{border:1px solid var(--line);border-radius:12px;background:var(--surface);font-variant-numeric:tabular-nums}
 .cmp-row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .cmp-row + .cmp-row{border-top:1px solid var(--line)}
@@ -514,10 +516,11 @@ function renderResults(){
   const wide = WIDE.matches;
   if (!S.cmp) S.cmp = rs.slice(0, 2).map(r => r.ins.id);
   const cols = wide ? rs : rs.filter(r => S.cmp.includes(r.ins.id));
-  $("#pickhint").textContent = "Showing 2 of " + rs.length + ". Tap another insurer to swap.";
+  const full = S.cmp.length >= 2;
+  $("#pickhint").textContent = full ? "Comparing 2. Tap one to remove it, then you can add another." : "Tap an insurer to add it. You can compare up to 2.";
   $("#tiles").innerHTML = rs.map(r => {
     const on = S.cmp.includes(r.ins.id);
-    return '<button type="button" class="tile" data-cmp="' + r.ins.id + '" aria-pressed="' + on + '" aria-label="' + esc(r.ins.name) + '">' +
+    return '<button type="button" class="tile" data-cmp="' + r.ins.id + '" aria-pressed="' + on + '"' + (full && !on ? ' aria-disabled="true"' : "") + ' aria-label="' + esc(r.ins.name) + '">' +
       '<span class="t1">' + logo(r.ins) + '<b>' + (on ? "✓" : "+") + '</b></span>' +
       '<span class="tp">' + rm(r.p.month) + '<small>x12</small></span></button>';
   }).join("");
@@ -535,7 +538,8 @@ function renderResults(){
   const pickedA = ADDONS.filter(x => S.addons[x.id]);
 
   const el = $("#cmp");
-  el.style.setProperty("--n", cols.length);
+  el.style.setProperty("--n", wide ? cols.length : 2);
+  if (!cols.length) { el.innerHTML = '<p class="cmp-empty">Tap an insurer above to see its price and cover here.</p>'; return; }
   el.innerHTML =
     row("", r => logo(r.ins) + '<div class="ins-name">' + esc(r.ins.name) + '</div><div class="ins-plan">' + esc(planOf(r.ins)) + '</div>' +
       ((r === rs[0] || r.ins.takaful) ? '<div class="tags">' + (r === rs[0] ? '<span class="tg best">Best price</span>' : "") + (r.ins.takaful ? '<span class="tg tak">Takaful</span>' : "") + '</div>' : "") +
@@ -617,7 +621,7 @@ document.addEventListener("click", e => {
     S.open = null; render(); return;
   }
   const t = e.target.closest("[data-cmp]");
-  if (t) { const id = t.dataset.cmp; if (!S.cmp.includes(id)) { S.cmp = [S.cmp[1], id]; renderResults(); } return; }
+  if (t) { const id = t.dataset.cmp; if (S.cmp.includes(id)) S.cmp = S.cmp.filter(x => x !== id); else if (S.cmp.length < 2) S.cmp = S.cmp.concat(id); else return; renderResults(); return; }
   const fo = e.target.closest("[data-fold]");
   if (fo) { S.fold[fo.dataset.fold] = !S.fold[fo.dataset.fold]; renderResults(); return; }
   const c = e.target.closest("[data-choose]");
