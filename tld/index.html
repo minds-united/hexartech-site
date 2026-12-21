@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<script>try{var t=localStorage.getItem("tld-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <title>Tesla Price Table Mock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,6 +53,17 @@ h1,h2,h3,p{margin:0}
 .nav button:hover{color:var(--ink)}
 .nav button[aria-pressed="true"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
 .help{margin-left:auto;font-size:13px;font-weight:500}
+.theme{margin-left:auto;display:flex;border:1px solid var(--line-strong);border-radius:999px;padding:2px;gap:2px}
+.theme button{border:0;background:none;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap}
+.theme button[aria-pressed="true"]{background:var(--ink);color:var(--page);font-weight:600}
+.theme + .help{margin-left:0}
+@media (max-width: 520px){ .bar .wrap{gap:12px} .logo{letter-spacing:3px} }
+.tip{position:relative;border:0;background:none;padding:0;margin-left:4px;color:var(--subtle);cursor:pointer;vertical-align:-2px;line-height:0}
+.tip:hover,.tip[aria-expanded="true"]{color:var(--ink)}
+.tipbox{white-space:normal;display:none;position:absolute;left:-8px;top:calc(100% + 8px);z-index:5;width:max-content;max-width:220px;background:var(--ink);color:var(--page);font-size:12.5px;font-weight:500;line-height:1.35;text-align:left;padding:8px 10px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.tip:hover .tipbox,.tip:focus-visible .tipbox,.tip[aria-expanded="true"] .tipbox{display:block}
+.then{font-size:12px;color:var(--muted);margin-top:-4px}
+td.cv small.ap,.cov-list small.ap{display:block;color:var(--subtle);font-size:11.5px;font-weight:400}
 
 main{display:flex;flex-direction:column;gap:14px;padding-block:20px 40px}
 .hero{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;padding-block:6px 4px}
@@ -200,6 +212,7 @@ td .btn{flex:none;padding:9px 14px;font-size:14px;white-space:nowrap}
   <div class="wrap">
     <span class="logo">[ SITE NAME ]</span>
     <nav class="nav" aria-label="Car brands" id="brandnav"><b>Tesla</b><span>BYD · Soon</span><span>Xpeng · Soon</span></nav>
+    <div class="theme" id="theme" role="group" aria-label="Theme"><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
     <span class="help">Help</span>
   </div>
 </header>
@@ -431,6 +444,9 @@ function seg(items, cur, key, multi){
     return '<button type="button" class="seg-btn" data-k="' + key + '" data-v="' + esc(it.v) + '" aria-pressed="' + on + '">' + it.label + '</button>';
   }).join("");
 }
+const TIP = '<button type="button" class="tip" data-tip aria-expanded="false" aria-label="About sum insured">' +
+      '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.3v3.7"/><circle cx="8" cy="4.9" r=".5" fill="currentColor"/></svg>' +
+      '<span class="tipbox" role="tooltip">' + SI_BASIS + '. The same for every insurer.</span></button>';
 const covText = c => c[0] === "n" ? '<span class="y-no">Not covered</span>' : '<span class="' + (c[0] === "y" ? "y-ok" : "y-add") + '">' + (c[0] === "y" ? "✓ " : "+ ") + esc(c[1]) + '</span>';
 function breakdown(p, ins){
   return '<dl class="bd">' +
@@ -450,7 +466,6 @@ function renderChoices(){
   const brandBtns = cls => BRANDS.map(b => '<button type="button" class="' + cls + '" data-k="brand" data-v="' + b.id + '" aria-pressed="' + (b.id === S.brand) + '">' + esc(b.name) + '</button>').join("");
   $("#brandnav").innerHTML = brandBtns("nav-btn") + '<span>Xpeng · Soon</span>';
   $("#brands").innerHTML = brandBtns("seg-btn");
-  $("#hero-title").textContent = brand().name + " insurance, compared.";
   $("#models").innerHTML = seg(models.map(m => ({v:m, label:esc(m)})), S.model, "model");
   $("#variants").innerHTML = vs.map(x => '<option value="' + x.id + '"' + (x.id === S.variant ? " selected" : "") + '>' + esc([x.name, x.drive].filter(Boolean).join(" ")) + '</option>').join("");
   $("#ncds").innerHTML = seg(NCDS.map(n => ({v:n, label:n + "%"})), S.ncd, "ncd");
@@ -466,6 +481,8 @@ function renderResults(){
   const v = variant(), rs = rows();
   const picked = addonsFor().filter(a => S.addons[a.id]).map(a => a.name);
   $("#res-title").textContent = carName(v);
+  $("#hero-title").textContent = brand().name + " insurance from " + rm(rs[0].p.month) + " a month.";
+  const pickedA = addonsFor().filter(x => S.addons[x.id]);
   $("#res-sub").textContent = "Sum insured " + rm(v.si, 0) + " (new car price) · NCD " + S.ncd + "% · " + (picked.length ? "with " + picked.join(" + ") : "no add-ons");
 
   // phone: ranked cards, logo above the name
@@ -473,24 +490,26 @@ function renderResults(){
     const p = r.p, ins = r.ins, open = S.open === ins.id;
     return '<article class="qcard' + (S.chosen === ins.id ? " chosen" : "") + '">' +
       '<div class="qtop"><div>' + logo(ins) + '<div class="ins-name">' + esc(ins.name) + '</div><div class="ins-plan">' + esc(planOf(ins)) + '</div>' + (i === 0 ? '<span class="tag">LOWEST PRICE</span>' : "") + '</div>' +
-        '<div class="pr"><div class="m">' + rm(p.month) + '<small>/mo</small></div><div class="y">' + rm(p.total) + ' / year</div></div></div>' +
+        '<div class="pr"><div class="m">' + rm(p.month) + '<small>x12</small></div><div class="y">Total ' + rm(p.total) + '</div></div></div>' +
       '<div class="qbtns"><button type="button" class="btn-link" data-open="' + ins.id + '" aria-expanded="' + open + '">' + (open ? "Hide cover" : "See cover") + '</button>' +
         '<button type="button" class="btn" data-choose="' + ins.id + '">' + (S.chosen === ins.id ? "Chosen ✓" : "Choose") + '</button></div>' +
       (open ? '<div class="cover"><p class="mini-h">What\'s covered</p><ul class="cov-list">' +
-        '<li>Sum insured</li><li class="v">' + rm(p.si, 0) + ' <span class="y-no">' + SI_BASIS + '</span></li>' +
+        '<li>Sum insured ' + TIP + '</li><li class="v">' + rm(p.si, 0) + '</li>' +
+        pickedA.map(x => '<li>' + esc(x.name) + '</li><li class="v"><span class="y-ok">✓ ' + esc(x.note) + '</span><small class="ap">+ ' + rm(x.price(p.si)) + ' a year</small></li>').join("") +
         covIdx().map(k => '<li>' + esc(COVERS[k]) + '</li><li class="v">' + covText(ins.cov[k]) + '</li>').join("") + '</ul>' +
         '<p class="mini-h">Price breakdown</p>' + breakdown(p, ins) + '</div>' : "") +
       '</article>';
   }).join("");
 
   // wide screens: one table with the cover columns
-  $("#thead").innerHTML = '<tr><th>Insurer</th><th class="num">Price</th>' + covIdx().map(k => '<th>' + esc(COVERS[k]) + '</th>').join("") + '<th></th></tr>';
+  $("#thead").innerHTML = '<tr><th>Insurer</th><th class="num">Price</th>' + covIdx().map(k => '<th>' + esc(COVERS[k]) + '</th>').join("") + pickedA.map(x => '<th>' + esc(x.name) + '</th>').join("") + '<th></th></tr>';
   $("#tbody").innerHTML = rs.map((r, i) => {
     const p = r.p, ins = r.ins;
     return '<tr' + (S.chosen === ins.id ? ' class="chosen"' : "") + '>' +
-      '<td class="ins-cell"><div class="row">' + logo(ins) + '<div><div class="ins-name">' + esc(ins.name) + '</div><div class="ins-plan">' + esc(planOf(ins)) + '</div><div class="si">Sum insured ' + rm(p.si, 0) + ' · ' + SI_BASIS + '</div></div></div></td>' +
-      '<td class="num pr">' + (i === 0 ? '<span class="tag">LOWEST PRICE</span>' : "") + '<div class="m">' + rm(p.month) + '<small>/mo</small></div><div class="y">' + rm(p.total) + ' / year</div></td>' +
+      '<td class="ins-cell"><div class="row">' + logo(ins) + '<div><div class="ins-name">' + esc(ins.name) + '</div><div class="ins-plan">' + esc(planOf(ins)) + '</div><div class="si">Sum insured ' + rm(p.si, 0) + ' ' + TIP + '</div></div></div></td>' +
+      '<td class="num pr">' + (i === 0 ? '<span class="tag">LOWEST PRICE</span>' : "") + '<div class="m">' + rm(p.month) + '<small>x12</small></div><div class="y">Total ' + rm(p.total) + '</div></td>' +
       covIdx().map(k => ins.cov[k]).map(c => '<td class="cv">' + (c[0] === "n" ? '<span class="y-no">–</span>' : '<b class="' + (c[0] === "y" ? "y-ok" : "y-add") + '">' + (c[0] === "y" ? "✓ " : "+ ") + esc(c[1]) + '</b>' + (c[2] ? '<small>' + esc(c[2]) + '</small>' : "")) + '</td>').join("") +
+      pickedA.map(x => '<td class="cv"><b class="y-ok">✓ ' + esc(x.note) + '</b><small>+ ' + rm(x.price(p.si)) + '</small></td>').join("") +
       '<td><button type="button" class="btn" data-choose="' + ins.id + '">' + (S.chosen === ins.id ? "Chosen ✓" : "Choose") + '</button></td></tr>';
   }).join("");
 }
@@ -509,6 +528,7 @@ function renderCheckout(){
   const ins = INSURERS.find(i => i.id === S.chosen), v = variant(), p = priceOf(v, ins, S.ncd, S.addons);
   const picked = addonsFor().filter(a => S.addons[a.id]);
   el.hidden = false;
+  const later = BNPL.some(b => b.id === S.pay);
   const payAmt = id => BNPL.some(b => b.id === id) ? rm(p.month) + "/mo + fee" : rm(p.total);
   el.innerHTML = '<h2 id="co-title">Complete your plan</h2>' +
     '<div class="sec first"><h3>Your plan</h3><dl class="plan">' +
@@ -517,7 +537,7 @@ function renderCheckout(){
       '<dt>Sum insured</dt><dd>' + rm(p.si, 0) + ' · ' + SI_BASIS + '</dd>' +
       '<dt>NCD</dt><dd>' + S.ncd + '%</dd>' +
       '<dt>Add-ons</dt><dd>' + (picked.length ? picked.map(a => esc(a.name)).join(", ") : "None") + '</dd>' +
-    '</dl></div>' +
+    '</dl><p class="mini-h">Price breakdown</p>' + breakdown(p, ins) + '</div>' +
     '<div class="sec"><h3>Your details</h3>' +
       field("name", "Full name (as on MyKad)", {ac:"name"}) +
       field("ic", "IC number", {mode:"numeric", hint:"12 digits"}) +
@@ -532,9 +552,10 @@ function renderCheckout(){
       FULL.map(b => '<label class="popt"><input type="radio" name="pay" value="' + b.id + '"' + (S.pay === b.id ? " checked" : "") + '><span>' + b.name + '</span><span class="amt">' + payAmt(b.id) + '</span></label>').join("") +
     '</div>' +
     '<div class="sec"><label class="consent"><input type="checkbox" id="agree"' + (S.agree ? " checked" : "") + '><span>I have read the product disclosure sheet and policy wording, and my details are true.</span></label>' +
-      '<div class="total"><span>Total per year</span><strong>' + rm(p.total) + '</strong></div>' +
+      (later ? '<div class="total"><span>Pay today</span><strong>' + rm(p.month) + '</strong></div><p class="then">Then 11 more monthly payments of ' + rm(p.month) + '. The provider\'s fee is not in this number yet.</p>'
+             : '<div class="total"><span>Total per year</span><strong>' + rm(p.total) + '</strong></div>') +
       (S.coErr ? '<p class="err">' + esc(S.coErr) + '</p>' : "") +
-      '<button type="button" class="cta" data-pay="1">' + (BNPL.some(b => b.id === S.pay) ? "Continue with " + BNPL.find(b => b.id === S.pay).name : "Pay " + rm(p.total)) + '</button>' +
+      '<button type="button" class="cta" data-pay="1">' + (later ? "Pay " + rm(p.month) + " today with " + BNPL.find(b => b.id === S.pay).name : "Pay " + rm(p.total)) + '</button>' +
       '<p class="foot">Before payment, our backend checks the price once more.</p></div>';
 }
 
@@ -560,6 +581,9 @@ document.addEventListener("click", e => {
     else S[k] = val;
     S.open = null; render(); return;
   }
+  const tp = e.target.closest("[data-tip]");
+  document.querySelectorAll('[data-tip][aria-expanded="true"]').forEach(x => { if (x !== tp) x.setAttribute("aria-expanded", "false"); });
+  if (tp) { tp.setAttribute("aria-expanded", String(tp.getAttribute("aria-expanded") !== "true")); return; }
   const o = e.target.closest("[data-open]");
   if (o) { S.open = S.open === o.dataset.open ? null : o.dataset.open; renderResults(); return; }
   const c = e.target.closest("[data-choose]");
@@ -593,6 +617,12 @@ document.addEventListener("change", e => {
   if (e.target.id === "agree") { S.agree = e.target.checked; }
   if (e.target.id === "variants") { S.variant = e.target.value; S.open = null; render(); }
 });
+const DARK = matchMedia("(prefers-color-scheme: dark)");
+const themeNow = () => document.documentElement.getAttribute("data-theme") || (DARK.matches ? "dark" : "light");
+const paintTheme = () => document.querySelectorAll("[data-theme-set]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.themeSet === themeNow())));
+$("#theme").addEventListener("click", e => { const b = e.target.closest("[data-theme-set]"); if (!b) return; document.documentElement.setAttribute("data-theme", b.dataset.themeSet); try { localStorage.setItem("tld-theme", b.dataset.themeSet); } catch (err) {} paintTheme(); });
+if (DARK.addEventListener) DARK.addEventListener("change", paintTheme);
+paintTheme();
 render();
 })();
 </script>
